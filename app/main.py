@@ -26,6 +26,12 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     return user
 
 
+def require_admin(current_user=Depends(get_current_user)):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+    return current_user
+
+
 @app.get("/")
 def health_check():
     return {"message": "Order Management API is running"}
@@ -42,7 +48,11 @@ def read_product(id: int, db: Session = Depends(get_db)):
     return product
 
 @app.post("/products", response_model=schemas.Product)
-def add_product(product: schemas.ProductBase, db: Session = Depends(get_db)):
+def add_product(
+    product: schemas.ProductBase,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
+):
     return crud.create_product(db, name=product.name, price=product.price)
 
 @app.put("/products/{id}", response_model=schemas.Product)
@@ -51,6 +61,7 @@ def update_product(
     name: str | None = None,
     price: float | None = None,
     db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
 ):
     product = crud.update_product(db, id, name=name, price=price)
     if not product:
@@ -59,7 +70,11 @@ def update_product(
 
 
 @app.delete("/products/{id}", response_model=schemas.Product)
-def remove_product(id: int, db: Session = Depends(get_db)):
+def remove_product(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_admin),
+):
     product = crud.delete_product(db, id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
